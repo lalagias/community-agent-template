@@ -64,7 +64,7 @@ After creating:
 3. Copy the **Bot User OAuth Token** (`xoxb-...`) from OAuth & Permissions
 4. Copy the **Signing Secret** from Basic Information (click Show)
 
-> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`) and install the bot there.
+> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#general`, `#help`, `#bugs`, `#introductions`, `#analytics`) and install the bot there.
 
 ## 2. Configure environment variables
 
@@ -156,6 +156,11 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ['introductions', 'new members'],
     isWelcomeChannel: true,
   },
+  analytics: {
+    name: 'analytics',
+    description: 'Weekly community health digests and activity metrics',
+    topics: ['analytics', 'metrics', 'community health', 'weekly digest', 'activity trends'],
+  },
   // Add your channels here...
 };
 ```
@@ -167,6 +172,8 @@ Then **invite the bot** to each channel so it can read messages and post replies
 ```
 
 Run this in every channel listed in your config. The bot can't scan for unanswered questions or post welcome messages in channels it hasn't been invited to.
+
+If you use the weekly digest helper (`lib/weekly-digest.ts`, `generateWeeklyDigest()`), the bot must also be a member of `#analytics` (and any other channels the digest reads from) so Slack API calls succeed—the same `/invite` step applies. There are no extra environment variables for the digest beyond the usual Slack bot token.
 
 ## 6. Deploy
 
