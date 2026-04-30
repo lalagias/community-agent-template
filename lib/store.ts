@@ -34,6 +34,11 @@ export function isStoreConfigured(): boolean {
   return getRedisCredentials() !== null;
 }
 
+/** Redis client when UPSTASH/KV env vars are set; otherwise null. */
+export function getRedisClient(): Redis | null {
+  return getRedis();
+}
+
 const ACTIONS_KEY = "bot:actions";
 const ACTIONS_INDEX_PREFIX = "bot:action:";
 const STATS_KEY = "bot:stats";
@@ -62,7 +67,7 @@ export async function logAction(
 ): Promise<string | undefined> {
   const client = getRedis();
   if (!client) {
-    return undefined;
+    return;
   }
 
   if (threadKey) {
@@ -121,7 +126,7 @@ export async function logAction(
     return id;
   } catch (error) {
     logger.error("Failed to log action", { error: safeErrorMessage(error) });
-    return undefined;
+    return;
   }
 }
 
