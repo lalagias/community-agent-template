@@ -64,7 +64,7 @@ After creating:
 3. Copy the **Bot User OAuth Token** (`xoxb-...`) from OAuth & Permissions
 4. Copy the **Signing Secret** from Basic Information (click Show)
 
-> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`) and install the bot there.
+> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#general`, `#help`, `#bugs`, `#introductions`, `#analytics`) and install the bot there.
 
 ## 2. Configure environment variables
 
@@ -78,8 +78,8 @@ Add these in your Vercel project settings (or `.env.local` for local dev):
 | `ANTHROPIC_API_KEY`        | Local dev | Direct Anthropic API key for local development. On Vercel, [AI Gateway](https://vercel.com/docs/ai-gateway) auto-authenticates via OIDC            |
 | `COMMUNITY_NAME`           | No        | Name shown in bot responses (default: "Your Community")                                                                                            |
 | `AI_MODEL`                 | No        | AI model (default: `anthropic/claude-sonnet-4-20250514`). Uses [AI Gateway](https://vercel.com/docs/ai-gateway) for routing                        |
-| `UPSTASH_REDIS_REST_URL`   | No        | Upstash Redis REST URL (or use `KV_REST_API_URL` from Vercel Marketplace)                                                                          |
-| `UPSTASH_REDIS_REST_TOKEN` | No        | Upstash Redis REST token (or use `KV_REST_API_TOKEN` from Vercel Marketplace)                                                                      |
+| `UPSTASH_REDIS_REST_URL`   | No        | Upstash Redis REST URL (or use `KV_REST_API_URL` from Vercel Marketplace). **Required for `weekly_digest`:** the digest reads logged actions from Redis (same store as the admin panel).                                                                        |
+| `UPSTASH_REDIS_REST_TOKEN` | No        | Upstash Redis REST token (or use `KV_REST_API_TOKEN` from Vercel Marketplace). Same note as above.                                                                    |
 | `SLACK_WORKSPACE_URL`      | No        | Slack workspace URL—adds an "Open Slack" link to the admin panel                                                                                   |
 | `SAVOIR_API_URL`           | No        | [Knowledge Agent Template](https://github.com/vercel-labs/knowledge-agent-template) API URL for sandboxed bash execution                           |
 | `SAVOIR_API_KEY`           | No        | Savoir API key (if the instance requires auth)                                                                                                     |
@@ -156,9 +156,16 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ['introductions', 'new members'],
     isWelcomeChannel: true,
   },
+  analytics: {
+    name: 'analytics',
+    description: 'Bot activity summaries (weekly digest for leads)',
+    topics: ['analytics', 'metrics', 'stats', 'report'],
+  },
   // Add your channels here...
 };
 ```
+
+The default map includes **`analytics`**—Slack-side it should be a public channel whose name matches the `name` you set (typically `#analytics`). When a lead asks the bot for a metrics summary or weekly report, it can run the **`weekly_digest`** tool to post rolled-up counts (answered / routed / welcomed / surfaced / flagged) into that channel. Those counts come from Redis action history—the same logs that power the admin panel—so **Upstash Redis** must be configured for digests to reflect real activity. There are **no extra env vars** for the digest beyond the Redis variables already listed above.
 
 Then **invite the bot** to each channel so it can read messages and post replies:
 
@@ -166,7 +173,7 @@ Then **invite the bot** to each channel so it can read messages and post replies
 /invite @Community Agent
 ```
 
-Run this in every channel listed in your config. The bot can't scan for unanswered questions or post welcome messages in channels it hasn't been invited to.
+Run this in every channel listed in your config. The bot can't scan for unanswered questions or post welcome messages in channels it hasn't been invited to. For **`weekly_digest`**, invite the bot to **`#analytics`** (or whichever name you use for `analytics` in config) so it can **`chat.postMessage`** the digest—without membership, Slack returns `not_in_channel`.
 
 ## 6. Deploy
 
@@ -212,6 +219,7 @@ Slack can't send custom headers, so the query parameter method is required. The 
 | Web search       | `@Community Agent what's the latest on Next.js 16 caching?`                                         | "Next.js 16 introduces significant updates..." (searches via Anthropic's native web search, scoped to `SEARCH_DOMAINS`, logged as **answered**) |
 | Knowledge base   | `@Community Agent what files are in the knowledge base?`                                            | "We have the following files..." (uses `bash` tool via Savoir—requires `SAVOIR_API_URL`, logged as **answered**)                           |
 | Unanswered scan  | `@Community Agent are there any unanswered questions in #help?`                                     | "There are no unanswered questions in the #help channel in the last 24 hours!" (logged as **surfaced** if questions are found)               |
+| Weekly digest    | `@Community Agent post last week's digest to analytics`                                                 | Stats message in **#analytics** (via `weekly_digest` tool; Redis must store actions counts)                                                                   |
 | Thread follow-up | Reply in the thread: `thanks, where can I report a bug?`                                            | "You can report bugs in the #bugs channel." (maintains conversation context, updates the existing action)                                    |
 | Trigger welcome  | Join `#introductions`                                                                               | Bot posts a welcome DM with a channel guide (logged as **welcomed**)                                                                         |
 | DM the bot       | Send a direct message                                                                               | Bot responds as a community manager (logged as **answered** with channel `DM`)                                                               |
