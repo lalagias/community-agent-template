@@ -64,7 +64,7 @@ After creating:
 3. Copy the **Bot User OAuth Token** (`xoxb-...`) from OAuth & Permissions
 4. Copy the **Signing Secret** from Basic Information (click Show)
 
-> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`) and install the bot there.
+> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#general`, `#help`, `#bugs`, `#introductions`, `#analytics`) and install the bot there.
 
 ## 2. Configure environment variables
 
@@ -145,10 +145,20 @@ Edit `lib/channels.ts` to match your Slack workspace. These map to **existing ch
 
 ```ts
 export const channels: Record<string, ChannelConfig> = {
+  general: {
+    name: 'general',
+    description: 'General discussion and announcements',
+    topics: ['announcements', 'general discussion', 'community news'],
+  },
   help: {
     name: 'help',
     description: 'Get help with questions and issues',
-    topics: ['questions', 'support', 'troubleshooting'],
+    topics: ['help', 'questions', 'support', 'troubleshooting', 'how-to'],
+  },
+  bugs: {
+    name: 'bugs',
+    description: 'Report and track bugs',
+    topics: ['bug reports', 'errors', 'crashes', 'broken features'],
   },
   introductions: {
     name: 'introductions',
@@ -156,7 +166,18 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ['introductions', 'new members'],
     isWelcomeChannel: true,
   },
-  // Add your channels here...
+  analytics: {
+    name: 'analytics',
+    description: 'Weekly community health digests and activity metrics',
+    topics: [
+      'analytics',
+      'metrics',
+      'community health',
+      'weekly digest',
+      'activity trends',
+    ],
+  },
+  // Add or remove channels to match your workspace
 };
 ```
 
@@ -167,6 +188,8 @@ Then **invite the bot** to each channel so it can read messages and post replies
 ```
 
 Run this in every channel listed in your config. The bot can't scan for unanswered questions or post welcome messages in channels it hasn't been invited to.
+
+**`weekly_digest` tool:** The agent can generate a weekly community summary and surface it in `#analytics`. Ensure that channel exists in Slack, stays in `lib/channels.ts` as above (or with your naming), and that you run `/invite @Community Agent` in `#analytics`—the digest logic reads channel activity and needs membership the same way the `unanswered` tool does. No extra environment variables are required for this channel or the weekly digest beyond the Slack token you already configured.
 
 ## 6. Deploy
 
