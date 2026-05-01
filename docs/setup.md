@@ -64,7 +64,7 @@ After creating:
 3. Copy the **Bot User OAuth Token** (`xoxb-...`) from OAuth & Permissions
 4. Copy the **Signing Secret** from Basic Information (click Show)
 
-> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`) and install the bot there.
+> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#general`, `#help`, `#bugs`, `#introductions`, `#analytics`) and install the bot there.
 
 ## 2. Configure environment variables
 
@@ -156,9 +156,16 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ['introductions', 'new members'],
     isWelcomeChannel: true,
   },
+  analytics: {
+    name: 'analytics',
+    description: 'Weekly community health digests and activity metrics',
+    topics: ['analytics', 'metrics', 'community health', 'weekly digest', 'activity trends'],
+  },
   // Add your channels here...
 };
 ```
+
+The **`analytics`** channel is part of the default channel map for metrics and digest-style questions. The **`weekly_digest`** tool summarizes approximate activity across channels in `lib/channels.ts`; include **`#analytics`** in those counts by inviting the bot there (`/invite @Community Agent`). No extra environment variables are required beyond the usual Slack bot token and scopes.
 
 Then **invite the bot** to each channel so it can read messages and post replies:
 
