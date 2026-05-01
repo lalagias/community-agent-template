@@ -5,6 +5,7 @@ import { config } from "@/lib/config";
 import { createSavoirClient } from "@/lib/savoir";
 import { getSlackClient } from "@/lib/slack";
 import { getActiveStatusContext, logAction } from "@/lib/store";
+import { generateWeeklyDigest } from "@/lib/weekly-digest";
 
 const deferLoading = {
   providerOptions: { anthropic: { deferLoading: true } },
@@ -310,6 +311,22 @@ const flagInputSchema = z.object({
     .describe("Slack permalink to the original message, if available"),
 });
 
+async function executeWeeklyDigest() {
+  "use step";
+  await updateStatus("building weekly digest...");
+
+  try {
+    const text = await generateWeeklyDigest();
+    return { digest: text };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      error: `Failed to generate digest: ${msg}`,
+      digest: null as string | null,
+    };
+  }
+}
+
 async function executeFlagToLead({
   summary,
   context,
@@ -385,6 +402,14 @@ Examples:
   channel: "bugs", hours: 48   → unanswered bug reports in the last 2 days`,
     inputSchema: unansweredInputSchema,
     execute: executeUnanswered,
+  },
+  weekly_digest: {
+    description: `Generate a weekly summary of community activity (approximate message counts per configured channel over the last 7 days). Use when someone asks for a weekly recap, community health overview, or analytics-style digest.
+
+The bot must be invited to each channel in lib/channels.ts (including #analytics) to include that channel in the counts.`,
+    inputSchema: z.object({}),
+    execute: executeWeeklyDigest,
+    ...deferLoading,
   },
   bash: {
     description: `Execute a bash command to search and read knowledge base files.
