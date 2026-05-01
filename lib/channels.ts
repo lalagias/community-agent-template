@@ -32,6 +32,11 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ["introductions", "new members"],
     isWelcomeChannel: true,
   },
+  analytics: {
+    name: "analytics",
+    description: "Community metrics and weekly digest posts",
+    topics: ["metrics", "stats", "analytics", "digest", "weekly report"],
+  },
 };
 
 export function getWelcomeChannel(): ChannelConfig | undefined {

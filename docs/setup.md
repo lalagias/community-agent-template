@@ -64,7 +64,7 @@ After creating:
 3. Copy the **Bot User OAuth Token** (`xoxb-...`) from OAuth & Permissions
 4. Copy the **Signing Secret** from Basic Information (click Show)
 
-> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`) and install the bot there.
+> **Tip:** Create a free test workspace at [slack.com/create](https://slack.com/create) to experiment safely. Add channels matching the template defaults (`#help`, `#bugs`, `#introductions`, `#analytics`) and install the bot there.
 
 ## 2. Configure environment variables
 
@@ -89,6 +89,7 @@ Add these in your Vercel project settings (or `.env.local` for local dev):
 | `SLACK_CLIENT_ID`          | Yes       | Slack app Client ID (Basic Information→App Credentials)                                                                                            |
 | `SLACK_CLIENT_SECRET`      | Yes       | Slack app Client Secret (same location)                                                                                                            |
 | `SLACK_TEAM_ID`            | Yes       | Slack workspace ID (`T...`)—restricts admin sign-in to workspace members                                                                           |
+| `SLACK_ANALYTICS_CHANNEL_ID` | No        | Slack channel ID (`C...`) for [`weekly_digest`](#5-configure-channels) posts. If unset, the bot looks up the channel named in `lib/channels.ts` (`analytics` by default) |
 | `TURSO_DATABASE_URL`       | For prod  | Turso database URL (`libsql://...`). Defaults to `file:local.db` for local dev                                                                     |
 | `TURSO_AUTH_TOKEN`         | For prod  | Turso auth token (from Vercel Turso integration or [turso.tech](https://turso.tech))                                                               |
 
@@ -156,9 +157,16 @@ export const channels: Record<string, ChannelConfig> = {
     topics: ['introductions', 'new members'],
     isWelcomeChannel: true,
   },
+  analytics: {
+    name: 'analytics',
+    description: 'Community metrics and weekly digest posts',
+    topics: ['metrics', 'stats', 'analytics', 'weekly report'],
+  },
   // Add your channels here...
 };
 ```
+
+The **`weekly_digest`** agent tool posts a metrics summary to `#analytics` when someone asks for a weekly recap or community stats. The bot must be invited to that channel (`chat:write` is already in the manifest). Digest numbers come from the admin panel store (Upstash Redis / Vercel KV); configure that in [step 3](#3-set-up-vercel-storage) so totals are real, not mock data. If your analytics channel is private or not named `analytics`, set `SLACK_ANALYTICS_CHANNEL_ID` to its channel ID (`C...`).
 
 Then **invite the bot** to each channel so it can read messages and post replies:
 
@@ -210,6 +218,7 @@ Slack can't send custom headers, so the query parameter method is required. The 
 | Channel routing  | `@Community Agent how do I set up Vercel Workflow?`                                                 | "Your question would fit best in the #help channel..." (logged as **routed**)                                                                |
 | Flag to lead     | `@Community Agent someone is being rude in #help, can you get a human to look at it?`               | "I've flagged the issue to a community lead." (bot DMs the lead, logged as **flagged**)                                                      |
 | Web search       | `@Community Agent what's the latest on Next.js 16 caching?`                                         | "Next.js 16 introduces significant updates..." (searches via Anthropic's native web search, scoped to `SEARCH_DOMAINS`, logged as **answered**) |
+| Weekly digest    | `@Community Agent post the weekly community digest`                                                 | Posts a summary to `#analytics` ( **`weekly_digest`** tool—bot must be in `#analytics`; Redis/KV required for real stats, logged as **answered**) |
 | Knowledge base   | `@Community Agent what files are in the knowledge base?`                                            | "We have the following files..." (uses `bash` tool via Savoir—requires `SAVOIR_API_URL`, logged as **answered**)                           |
 | Unanswered scan  | `@Community Agent are there any unanswered questions in #help?`                                     | "There are no unanswered questions in the #help channel in the last 24 hours!" (logged as **surfaced** if questions are found)               |
 | Thread follow-up | Reply in the thread: `thanks, where can I report a bug?`                                            | "You can report bugs in the #bugs channel." (maintains conversation context, updates the existing action)                                    |
