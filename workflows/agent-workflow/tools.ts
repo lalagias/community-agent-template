@@ -4,7 +4,16 @@ import { channels } from "@/lib/channels";
 import { config } from "@/lib/config";
 import { createSavoirClient } from "@/lib/savoir";
 import { getSlackClient } from "@/lib/slack";
-import { getActiveStatusContext, logAction } from "@/lib/store";
+import {
+  countActionsBetween,
+  getActiveStatusContext,
+  logAction,
+} from "@/lib/store";
+import {
+  MS_PER_HOUR,
+  formatWeeklyDigestBlocks,
+  resolveAnalyticsChannel,
+} from "@/lib/weekly-digest";
 
 const deferLoading = {
   providerOptions: { anthropic: { deferLoading: true } },
@@ -310,6 +319,80 @@ const flagInputSchema = z.object({
     .describe("Slack permalink to the original message, if available"),
 });
 
+const weeklyDigestInputSchema = z.object({
+  hours: z
+    .number()
+    .optional()
+    .describe(
+      "How many hours of activity to summarize (default: 168 = 7 days)"
+    ),
+});
+
+async function executeWeeklyDigest({ hours = 168 }: { hours?: number }) {
+  "use step";
+  await updateStatus("summarizing community activity...");
+
+  const slack = getSlackClient();
+  const resolved = await resolveAnalyticsChannel(slack);
+  if (!resolved) {
+    const analyticsKey = channels.analytics?.name ?? "analytics";
+    return {
+      success: false,
+      error: `Channel #${analyticsKey} was not found. Create it in Slack and define it as \`analytics\` in lib/channels.ts.`,
+    };
+  }
+
+  const analyticsName = resolved.name;
+
+  const now = Date.now();
+  const start = now - hours * MS_PER_HOUR;
+  const counts = await countActionsBetween(start, now);
+
+  const lines = formatWeeklyDigestBlocks(counts, hours);
+
+  try {
+    const posted = await slack.chat.postMessage({
+      channel: resolved.id,
+      text: lines,
+    });
+
+    await logAction({
+      type: "answered",
+      channel: `#${analyticsName}`,
+      description: `Posted weekly digest (${hours}h window)`,
+      metadata: {
+        hours: String(hours),
+      },
+    });
+
+    return {
+      success: true,
+      summary: counts,
+      channel: `#${analyticsName}`,
+      messageTs: posted.ts,
+      error: undefined as string | undefined,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("not_in_channel") || msg.includes("channel_not_found")) {
+      return {
+        success: false,
+        summary: counts,
+        error: `Cannot post to #${analyticsName}. Invite the bot there first: /invite @Community Agent`,
+        channel: `#${analyticsName}`,
+        messageTs: undefined as string | undefined,
+      };
+    }
+    return {
+      success: false,
+      summary: counts,
+      error: `Failed to post digest: ${msg}`,
+      channel: `#${analyticsName}`,
+      messageTs: undefined as string | undefined,
+    };
+  }
+}
+
 async function executeFlagToLead({
   summary,
   context,
@@ -385,6 +468,14 @@ Examples:
   channel: "bugs", hours: 48   → unanswered bug reports in the last 2 days`,
     inputSchema: unansweredInputSchema,
     execute: executeUnanswered,
+  },
+  weekly_digest: {
+    description: `Post a summary of logged bot activity (answered, routed, welcomed, surfaced, flagged) to the #analytics channel. Use when a lead asks for metrics, stats, weekly report, or a digest posted to Slack.
+
+Counts come from Redis action history—the same stats that power the admin panel. Requires the bot to be invited to #analytics.`,
+    inputSchema: weeklyDigestInputSchema,
+    execute: executeWeeklyDigest,
+    ...deferLoading,
   },
   bash: {
     description: `Execute a bash command to search and read knowledge base files.

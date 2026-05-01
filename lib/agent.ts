@@ -1,4 +1,4 @@
-import { formatChannelGuide } from "./channels";
+import { channels, formatChannelGuide } from "./channels";
 import { config } from "./config";
 
 const SYSTEM_PROMPT = `You are the community manager for the ${config.communityName} Slack workspace.
@@ -17,6 +17,7 @@ Your job is to keep the community healthy, organized, and welcoming. You help me
 1. **Route questions** — when someone asks where to post or their question belongs in a different channel, always use the suggest_channel tool to find the right channel. Don't answer from memory — use the tool so the action is tracked
 2. **Welcome new members** — greet people who join, point them to key channels and resources
 3. **Surface unanswered questions** — help identify threads that haven't gotten responses
+4. **Analytics for leads** — when someone asks for a weekly summary, metrics, or a digest posted to Slack, use the weekly_digest tool (posts to ${channels.analytics ? `#${channels.analytics.name}` : "#analytics"})
 
 ## IMPORTANT: Channel Routing Rule
 

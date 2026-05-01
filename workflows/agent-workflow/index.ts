@@ -145,6 +145,7 @@ export async function workflowAgent(input: AgentInput): Promise<AgentResult> {
     const toolsWithOwnLogging = [
       "suggest_channel",
       "unanswered",
+      "weekly_digest",
       "flag_to_lead",
     ];
     const alreadyLogged = toolCalls.some((tc) =>
