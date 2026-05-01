@@ -5,6 +5,7 @@ import { config } from "@/lib/config";
 import { createSavoirClient } from "@/lib/savoir";
 import { getSlackClient } from "@/lib/slack";
 import { getActiveStatusContext, logAction } from "@/lib/store";
+import { executeWeeklyDigest } from "./weekly-digest";
 
 const deferLoading = {
   providerOptions: { anthropic: { deferLoading: true } },
@@ -297,6 +298,15 @@ async function executeUnanswered({
   };
 }
 
+const weeklyDigestInputSchema = z.object({
+  days: z
+    .number()
+    .optional()
+    .describe(
+      "Days to include for per-channel activity counts in the digest message (1–14, default 7). All-time totals in the digest come from the activity store."
+    ),
+});
+
 const flagInputSchema = z.object({
   summary: z.string().describe("Brief summary of the issue being flagged"),
   context: z
@@ -414,6 +424,14 @@ Example: ["ls -la", "cat README.md", "grep -r 'auth' docs/"]`,
       query: z.string().describe("The search query"),
     }),
     execute: executeWebSearch,
+  },
+  weekly_digest: {
+    description: `Post a weekly community digest to the #analytics channel. Use when an admin or moderator asks for metrics, a weekly summary, or a stats roundup for the workspace.
+
+Requires the bot to be a member of #analytics (and Upstash/KV Redis configured so stats are available). Optionally set SLACK_ANALYTICS_CHANNEL_ID if the analytics channel ID should not be resolved by name.`,
+    inputSchema: weeklyDigestInputSchema,
+    execute: executeWeeklyDigest,
+    ...deferLoading,
   },
   flag_to_lead: {
     description: `Flag a tricky issue to a community lead for human review. Use this when you encounter a question or situation you cannot confidently handle — for example, sensitive topics, complex technical issues requiring expert knowledge, or potential policy violations.
