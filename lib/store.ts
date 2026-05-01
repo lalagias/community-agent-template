@@ -244,6 +244,75 @@ export async function getRecentActions(limit = 50): Promise<BotAction[]> {
   }
 }
 
+/** Count bot actions logged between two timestamps (inclusive), based on Redis zset scores. */
+export async function countActionsBetween(
+  minTimestampMs: number,
+  maxTimestampMs: number
+): Promise<{
+  answered: number;
+  flagged: number;
+  routed: number;
+  surfaced: number;
+  welcomed: number;
+}> {
+  const client = getRedis();
+  const empty = {
+    answered: 0,
+    routed: 0,
+    welcomed: 0,
+    surfaced: 0,
+    flagged: 0,
+  };
+  if (!client) {
+    return empty;
+  }
+
+  try {
+    const raw = await client.zrange<string[]>(
+      ACTIONS_KEY,
+      minTimestampMs,
+      maxTimestampMs,
+      { byScore: true }
+    );
+
+    let answered = 0;
+    let routed = 0;
+    let welcomed = 0;
+    let surfaced = 0;
+    let flagged = 0;
+
+    for (const entry of raw) {
+      const action = parseEntry<BotAction>(entry);
+      switch (action.type) {
+        case "answered":
+          answered++;
+          break;
+        case "routed":
+          routed++;
+          break;
+        case "welcomed":
+          welcomed++;
+          break;
+        case "surfaced":
+          surfaced++;
+          break;
+        case "flagged":
+          flagged++;
+          break;
+        default:
+          break;
+      }
+    }
+
+    return { answered, routed, welcomed, surfaced, flagged };
+  } catch (error) {
+    logger.error("Failed to count actions in range", {
+      error: safeErrorMessage(error),
+    });
+    return empty;
+  }
+}
+
 export interface ActionStats {
   answered: number;
   flagged: number;
